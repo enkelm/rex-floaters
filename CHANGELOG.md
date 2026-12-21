@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 - 2026-12-21
 
+- Optimize Git repository discovery (`lib/git.lua`) by ~10x on medium/large directory trees (and ~14x when hitting the 1,500-directory cap) using chunked parallel BFS `find`, pure-Lua `.git` / worktree metadata fast paths, batched `realpath`, and overlapped status checks.
+- Cut floater toggle/launch RPC overhead (`init.lua`, `dismiss.lua`) by removing `session.describe_block` (~78 KB schema RPC) and caching verified server version/ID; speed up Rex tab preview rendering (~2.8x) and Pluck capture/token scanning.
+- Add multi-action support to Pluck: openable URLs and existing regular files open an `fzf` picker to **Copy** (default on Enter), **Open** (URLs via `rex open`; files in `$REX_FLOATERS_EDITOR`/`$VISUAL`/`$EDITOR`/`nvim` in a new floating pane, jumping to `:line[:col]`), or **Paste** into the invoking pane via `com.superlogical.terminal.input`; plain tokens still copy immediately without `fzf`.
 - Update for Rex 1.0+ / 1.0.2-preview.3 (API revision 41):
   - Stop requiring `REX_SESSION` in Pluck's picker verification now that Rex terminals set `REX_BLOCK` only (still rejecting a mismatched `REX_SESSION` if set), and update CLI docs to match.
   - Support Rex 1.0+ dual zoom (`tiled_zoomed_block_id` alongside `zoomed_block_id`) in `ctx.origin`, `dismiss.lua`, and Pluck's visibility planner so a zoomed tiled pane behind visible floaters is captured accurately without leaking hidden tiled neighbors.

@@ -9,7 +9,10 @@ extension or picker program is needed.
 1. Focus a terminal in the tab you want to copy from.
 2. Press `cmd+shift+y`, or choose Pluck's toggle action in the command palette.
 3. Find your token. Yellow text is copyable; black letters on cyan are its hint.
-4. Type the full hint. Pluck copies the original text and closes. No Enter is needed.
+4. Type the full hint. Plain tokens copy immediately and close without needing Enter. Openable
+   URLs and existing files open an `fzf` action picker so you can **Copy** (default on Enter),
+   **Open** (URLs on your Rex client via `rex open`, files in `$VISUAL` / `$EDITOR` / `nvim` in a
+   floating pane at `:line[:col]`), or **Paste** into the invoking pane.
 
 | Key | Action |
 | --- | --- |
@@ -24,11 +27,20 @@ Pasted text never selects a hint. A clipped or covered hint can't be selected.
 
 Pluck recognizes URLs (including SSH/Git URLs), paths, filenames, Git status and diff paths,
 upstream branch names, Kubernetes resources, UUIDs, SHAs, hex values, IPv4 addresses, and long
-numbers. Sentence punctuation is excluded, and Git status paths can contain spaces. Pluck only
-copies text; it doesn't open links or execute tokens.
+numbers. Sentence punctuation is excluded, and Git status paths can contain spaces.
+
+- Plain tokens (SHAs, UUIDs, numbers, branches, directories, non-existent paths, `git@` remotes)
+  copy directly without opening `fzf`.
+- Openable URLs (`https://`, `http://`, `file://`, `ftp://`, `ssh://`, `mailto:`) open an `fzf`
+  picker with **Copy**, **Open** (`rex open`), and **Paste** (via Rex's
+  `com.superlogical.terminal.input`).
+- Existing regular files (resolved relative to the source pane's directory) open the same `fzf`
+  picker, where **Open** launches your editor (`REX_FLOATERS_EDITOR`, `VISUAL`, `EDITOR`, `nvim`, or
+  `vi`) in a new floating Rex pane and jumps to any `:line` or `:line:col` suffix.
 
 Copying uses the connected Rex client's OSC 52 clipboard support, not `pbcopy` on the server.
-`cat` and `stty` must be available on the server machine.
+`cat` and `stty` must be available on the server machine, and `fzf` is needed only when the action
+picker opens.
 
 ## Configuration
 
@@ -93,7 +105,8 @@ The implementation lives in two directories:
 
 - `collect/` verifies the source tab, captures visible panes, and builds the snapshot and copy targets.
   It also holds the text and Unicode helpers used to interpret that snapshot.
-- `executor/` handles the hint UI, terminal input, clipboard output, and error reporting.
+- `executor/` handles the hint UI, terminal input, action resolution/execution (`Copy`, `Open`,
+  `Paste`), clipboard output, and error reporting.
 
 The collection module passes its snapshot and tokens directly to the executor. It doesn't use the
 generic list-and-picker collector protocol, since Pluck draws hints over the captured panes.

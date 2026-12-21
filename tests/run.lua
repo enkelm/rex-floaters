@@ -263,5 +263,6 @@ package.path = H.root .. "/floaters/?.lua;" .. package.path
 _G.H = H
 dofile(directory .. "pluck/tokens.lua")
 dofile(directory .. "pluck/window.lua")
+dofile(directory .. "pluck/actions.lua")
 dofile(directory .. "pluck/integration.lua")
 H.finish()

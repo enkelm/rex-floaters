@@ -11,10 +11,12 @@ if type(target.session_id) ~= "string" or type(target.window_id) ~= "string" or 
   error("The selected Rex tab is invalid.", 0)
 end
 
-local attached = pcall(function() call("session.attach", { session_id = target.session_id }) end)
-if not attached then
-  print("The selected pane's session is no longer available.")
-  return 0
+if target.session_id ~= rex.session_id then
+  local attached = pcall(function() call("session.attach", { session_id = target.session_id }) end)
+  if not attached then
+    print("The selected pane's session is no longer available.")
+    return 0
+  end
 end
 local view_ok, view = pcall(function() return call("session.view", { session_id = target.session_id }) end)
 if not view_ok then

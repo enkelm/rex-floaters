@@ -4,9 +4,9 @@ local U = dofile(directory .. "../../lib/util.lua")
 local G = dofile(directory .. "../../lib/git.lua")
 local root = U.real(ctx.cwd)
 -- Lazygit owns worktree switching inside a checkout; collection never changes that checkout.
-if G.try(root, { "rev-parse", "--show-toplevel" }) then return { { value = root, label = root } } end
+if G.in_repo(root) then return { { value = root, label = root } } end
 print("Finding Git repositories in " .. U.display(root) .. "…")
-local discovery = G.discover(root)
+local discovery = G.discover(root, { canonical = true, dirty_if_multiple = true })
 for _, warning in ipairs(discovery.warnings) do print(U.display(warning)) end
 local groups, count, checkout = {}, 0, nil
 for _, item in ipairs(discovery.items) do

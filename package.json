@@ -1,6 +1,6 @@
 {
   "name": "rex-floaters",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Named floating terminals with optional Lua collectors, configurable pickers, and script executors for Rex",
   "type": "module",
   "private": true,

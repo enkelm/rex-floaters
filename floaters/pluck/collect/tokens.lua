@@ -35,11 +35,12 @@ local function add(candidates, line, first, last, value, kind, priority)
     candidates[#candidates + 1] = { line = line, start = first, end_offset = last, value = value, kind = kind, priority = priority }
   end
 end
+local matching_open = { [")"] = "(", ["]"] = "[", ["}"] = "{" }
 local function trim_punctuation(value)
   value = value:gsub("[.,;:!?]+$", "")
   while value:match("[%)%]%}]$") do
     local close = value:sub(-1)
-    local open = ({ [")"] = "(", ["]"] = "[", ["}"] = "{" })[close]
+    local open = matching_open[close]
     local closes, opens = 0, 0
     for _ in value:gmatch("%" .. close) do closes = closes + 1 end
     for _ in value:gmatch("%" .. open) do opens = opens + 1 end
@@ -188,27 +189,39 @@ local function has_boundary(text, first, finish)
   return not ascii_word(text:byte(first - 1)) and not ascii_word(text:byte(finish + 1))
 end
 local function identifier_tokens(text, line_number, candidates)
-  local at = 1
+  local at, len = 1, #text
   while true do
     local first = text:find("[%da-fA-F]", at)
     if not first then break end
     if not ascii_word(text:byte(first - 1)) then
-      local uuid = text:sub(first):match("^%x%x%x%x%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x")
-      if uuid and #uuid == 36 and has_boundary(text, first, first + #uuid - 1) then
-        add(candidates, line_number, first - 1, first - 1 + #uuid, uuid, "uuid", 7)
+      local b0 = text:byte(first)
+      if first + 35 <= len and text:byte(first + 8) == 45 and text:byte(first + 13) == 45 then
+        local uuid = text:match("^%x%x%x%x%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x", first)
+        if uuid and #uuid == 36 and has_boundary(text, first, first + 35) then
+          add(candidates, line_number, first - 1, first + 35, uuid, "uuid", 7)
+        end
       end
-      local hex = text:sub(first):match("^0[xX][%da-fA-F]+")
-      if hex and has_boundary(text, first, first + #hex - 1) then add(candidates, line_number, first - 1, first - 1 + #hex, hex, "hex", 9) end
-      local sha = text:sub(first):match("^[%da-fA-F]+")
+      if b0 == 48 then
+        local b1 = text:byte(first + 1)
+        if b1 == 120 or b1 == 88 then
+          local hex = text:match("^0[xX][%da-fA-F]+", first)
+          if hex and has_boundary(text, first, first + #hex - 1) then
+            add(candidates, line_number, first - 1, first - 1 + #hex, hex, "hex", 9)
+          end
+        end
+      end
+      local sha = text:match("^[%da-fA-F]+", first)
       if sha and #sha >= 7 and #sha <= 40 and has_boundary(text, first, first + #sha - 1) then
         add(candidates, line_number, first - 1, first - 1 + #sha, sha, "sha", 8)
       end
-      local ip = text:sub(first):match("^(%d+%.%d+%.%d+%.%d+:%d+)") or text:sub(first):match("^(%d+%.%d+%.%d+%.%d+)")
-      if ip and has_boundary(text, first, first + #ip - 1) then
-        local host = ip:match("^(%d+%.%d+%.%d+%.%d+)")
-        local valid = true
-        for part in host:gmatch("%d+") do if #part > 3 or tonumber(part) > 255 then valid = false end end
-        if valid then add(candidates, line_number, first - 1, first - 1 + #ip, ip, "ipv4", 10) end
+      if b0 >= 48 and b0 <= 57 then
+        local ip = text:match("^(%d+%.%d+%.%d+%.%d+:%d+)", first) or text:match("^(%d+%.%d+%.%d+%.%d+)", first)
+        if ip and has_boundary(text, first, first + #ip - 1) then
+          local host = ip:match("^(%d+%.%d+%.%d+%.%d+)")
+          local valid = true
+          for part in host:gmatch("%d+") do if #part > 3 or tonumber(part) > 255 then valid = false end end
+          if valid then add(candidates, line_number, first - 1, first - 1 + #ip, ip, "ipv4", 10) end
+        end
       end
     end
     at = first + 1

@@ -1,22 +1,35 @@
 # Validation
 
-## Unreleased: Rex 1.0+ compatibility updates
+## v0.3.0
 
-Validated locally on macOS with Rex `1.0.2-preview.3` (`b74a3a36`), API revision 41.
+Validated locally on macOS (2026-12-21) with Rex `1.0.2-preview.3` (`b74a3a36`), API revision 41.
 
-- `sh scripts/test.sh --unit` (11/11), `sh scripts/check.sh`, and `sh scripts/test.sh` (44/44) pass
-  with zero failures or skips, including all 766 Unicode 17 grapheme vectors.
+- `sh scripts/check.sh`, `sh scripts/test.sh --unit` (**13/13**), and `sh scripts/test.sh`
+  (**48/48**) pass with zero failures or skips, including all 766 Unicode 17 grapheme vectors.
 - Verified Pluck and `rex do` work with `REX_BLOCK` only (no `REX_SESSION`, matching Rex 1.0+
   terminals), including in all PTY fixtures.
 - Verified Rex 1.0+ dual zoom (`tiled_zoomed_block_id` + visible floating layers) in both unit and
   real-server Pluck integration tests, confirming zoomed tiled panes stay zoomed behind floaters
   and hidden tiled neighbors are excluded.
+- Verified Pluck's `fzf` action picker on openable URLs (`Copy`, `Open` via `rex open`, `Paste`
+  into invoking pane via `com.superlogical.terminal.input`) and existing regular files (`Copy`,
+  `Open` in `$REX_FLOATERS_EDITOR`/`$VISUAL`/`$EDITOR`/`nvim` in a new floating pane jumping to
+  `:line[:col]`, `Paste`), while plain tokens and directories copy immediately without `fzf`.
+- Verified Git discovery (`lib/git.lua`) speedups on multi-repo trees against an isolated Rex
+  server (outputs verified identical before/after):
+  - Medium tree (~850 dirs, 10 repos, 14 worktrees, Git only): `341.7 ms` → `32.8 ms` (**10.4x**)
+  - Large tree (~1,350 dirs, 14 repos, 18 worktrees, Git only): `484.8 ms` → `46.3 ms` (**10.5x**)
+  - Truncated tree (>2,500 dirs within depth 3, Git only): `294.3 ms` → `21.1 ms` (**13.9x**)
+  - Medium / large trees with Worktrunk `wt`: **2.5x–3.1x** faster
+  - Edge cases covered in `tests/discovery.lua`: spaces, quotes, newlines, leading-dash paths,
+    root named `build`, depth 3 vs 4, skipped dirs, symlinks, detached/unborn HEADs, and the
+    1,500-directory truncation warning.
 - Verified Television tab preview uses `com.superlogical.terminal.format` `area` (`active`) on
-  Rex 1.0.2+ while excluding old scrollback and preserving terminal colors.
+  Rex 1.0.2+ while excluding old scrollback and preserving terminal colors (`render.lua` 2.8x faster).
 - Verified key mode and modifier alias duplicate detection (`super`/`meta`/`win`/`opt` and
   `mode/key`) in config fixtures.
-- Fresh-process Pluck benchmark medians (`sh scripts/test.sh --bench-pluck`): 97.9 ms
-  (120×40 ASCII), 235.1 ms (240×80 ASCII), 229.7 ms (240×80 mixed Unicode), and 238.5 ms
+- Fresh-process Pluck benchmark medians (`sh scripts/test.sh --bench-pluck`): `169.6 ms`
+  (120×40 ASCII), `161.6 ms` (240×80 ASCII), `232.4 ms` (240×80 mixed Unicode), and `230.1 ms`
   (240×80 mixed Unicode + 1,000 history rows), all well under the 750 ms budget.
 
 ## Unreleased: bundled Pluck

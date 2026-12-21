@@ -23,7 +23,9 @@ end
 
 for _, session in ipairs((call("session.list").sessions or {})) do
   local ok, view = pcall(function()
-    call("session.attach", { session_id = session.session_id })
+    if session.session_id ~= rex.session_id then
+      call("session.attach", { session_id = session.session_id })
+    end
     return call("session.view", { session_id = session.session_id })
   end)
   if ok then

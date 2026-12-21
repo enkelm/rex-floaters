@@ -18,12 +18,14 @@ for _, window in ipairs(view.windows or {}) do
               session_id = rex.session_id, layer_id = layer.layer_id, state = "minimized",
             }))
             -- Restore an initial zoom only when native history actually returned to that pane.
-            local after = checked(rex.session.view{})
-            for _, current in ipairs(after.windows or {}) do
-              if current.window_id == window.window_id and current.focused_block_id == rex.args.focus and
-                rex.args.zoom ~= "" and rex.args.zoom == current.focused_block_id and
-                current.zoomed_block_id ~= rex.args.zoom then
-                checked(rex.session.zoom_block{ block_id = rex.args.zoom, zoom = true })
+            if rex.args.zoom ~= "" then
+              local after = checked(rex.session.view{})
+              for _, current in ipairs(after.windows or {}) do
+                if current.window_id == window.window_id and current.focused_block_id == rex.args.focus and
+                  rex.args.zoom == current.focused_block_id and
+                  current.zoomed_block_id ~= rex.args.zoom then
+                  checked(rex.session.zoom_block{ block_id = rex.args.zoom, zoom = true })
+                end
               end
             end
             return

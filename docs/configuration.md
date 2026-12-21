@@ -326,5 +326,6 @@ unchanged.
 | `REX_FLOATERS_BIN_DIR` | Prepend a directory to PATH. |
 | `REX_FLOATERS_FZF` | Choose the fzf executable. |
 | `REX_FLOATERS_TV` | Choose the Television executable. |
+| `REX_FLOATERS_EDITOR` | Override the editor Pluck uses to open files (defaults to `VISUAL`, `EDITOR`, `nvim`, or `vi`). |
 
 `REX_HUNK_REX`, `REX_BIN_DIR`, and `REX_HUNK_FZF` are also accepted as fallbacks. Hunk isn't required.

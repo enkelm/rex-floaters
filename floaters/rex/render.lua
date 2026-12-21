@@ -33,6 +33,7 @@ end
 
 local function in_range(value, first, last) return value >= first and value <= last end
 local function cell_width(cp)
+  if cp < 0x0300 then return 1 end
   if cp == 0x200D or in_range(cp, 0x0300, 0x036F) or in_range(cp, 0x1AB0, 0x1AFF)
     or in_range(cp, 0x1DC0, 0x1DFF) or in_range(cp, 0x20D0, 0x20FF)
     or in_range(cp, 0xFE00, 0xFE0F) or in_range(cp, 0xFE20, 0xFE2F)
@@ -47,6 +48,7 @@ end
 
 local entities = { lt = "<", gt = ">", amp = "&", quot = '"', apos = "'", nbsp = " " }
 local function decode_entities(text)
+  if not text:find("&", 1, true) then return text end
   return (text:gsub("&([^;]+);", function(entity)
     if entities[entity] then return entities[entity] end
     local decimal = entity:match("^#(%d+)$")
@@ -69,11 +71,15 @@ local function color(value, foreground)
   end
 end
 
+local style_cache = {}
 local function ansi_style(source)
+  local key = tostring(source or "")
+  local cached = style_cache[key]
+  if cached ~= nil then return cached end
   local properties = {}
-  for declaration in tostring(source or ""):gmatch("[^;]+") do
-    local key, value = declaration:match("^%s*([^:]+):%s*(.-)%s*$")
-    if key then properties[key] = value end
+  for declaration in key:gmatch("[^;]+") do
+    local prop, value = declaration:match("^%s*([^:]+):%s*(.-)%s*$")
+    if prop then properties[prop] = value end
   end
   local codes = {}
   local foreground = color(properties.color, true)
@@ -88,34 +94,46 @@ local function ansi_style(source)
   if decoration:find("blink", 1, true) then codes[#codes + 1] = "5" end
   if properties.filter and properties.filter:find("invert", 1, true) then codes[#codes + 1] = "7" end
   if decoration:find("line-through", 1, true) then codes[#codes + 1] = "9" end
-  return #codes > 0 and ("\27[" .. table.concat(codes, ";") .. "m") or ""
+  local result = #codes > 0 and ("\27[" .. table.concat(codes, ";") .. "m") or ""
+  style_cache[key] = result
+  return result
 end
 
 local function append_text(lines, text, style)
   text = decode_entities(text)
-  local index = 1
-  while index <= #text do
-    local cp, after = codepoint(text, index)
-    local bytes = text:sub(index, after - 1)
-    if cp == 10 then
-      lines[#lines + 1] = {}
-    elseif cp == 13 then
-    elseif cp == 9 then
-      local line = lines[#lines]
+  local index, length, line = 1, #text, lines[#lines]
+  while index <= length do
+    local first = text:byte(index)
+    if first >= 32 and first < 127 then
+      line[#line + 1] = { text = text:sub(index, index), width = 1, style = style }
+      index = index + 1
+    elseif first == 10 then
+      line = {}
+      lines[#lines + 1] = line
+      index = index + 1
+    elseif first == 13 then
+      index = index + 1
+    elseif first == 9 then
       local used = 0
       for _, cell in ipairs(line) do used = used + cell.width end
       local count = 8 - used % 8
       for _ = 1, count do line[#line + 1] = { text = " ", width = 1, style = style } end
-    elseif cp < 32 or in_range(cp, 0x7F, 0x9F) or in_range(cp, 0x202A, 0x202E)
-      or in_range(cp, 0x2066, 0x2069) then
-      lines[#lines][#lines[#lines] + 1] = { text = " ", width = 1, style = style }
+      index = index + 1
+    elseif first < 32 or first == 127 then
+      line[#line + 1] = { text = " ", width = 1, style = style }
+      index = index + 1
     else
-      local width = cell_width(cp)
-      local line = lines[#lines]
-      if width == 0 and #line > 0 then line[#line].text = line[#line].text .. bytes
-      else line[#line + 1] = { text = bytes, width = width, style = style } end
+      local cp, after = codepoint(text, index)
+      if in_range(cp, 0x7F, 0x9F) or in_range(cp, 0x202A, 0x202E) or in_range(cp, 0x2066, 0x2069) then
+        line[#line + 1] = { text = " ", width = 1, style = style }
+      else
+        local bytes = text:sub(index, after - 1)
+        local width = cell_width(cp)
+        if width == 0 and #line > 0 then line[#line].text = line[#line].text .. bytes
+        else line[#line + 1] = { text = bytes, width = width, style = style } end
+      end
+      index = after
     end
-    index = after
   end
 end
 
@@ -151,19 +169,23 @@ function M.text_cells(text, style)
   return lines[1]
 end
 
+local blank_cell = { text = " ", width = 1, style = "" }
+local continuation_cell = { continuation = true }
 local function canvas(rows, columns)
   local result = {}
   for row = 1, rows do
-    result[row] = {}
-    for column = 1, columns do result[row][column] = { text = " ", width = 1, style = "" } end
+    local line = {}
+    for column = 1, columns do line[column] = blank_cell end
+    result[row] = line
   end
   return result
 end
 
 local function put(target, row, column, cell, columns)
-  if not target[row] or column < 1 or column > columns then return end
-  target[row][column] = { text = cell.text, width = cell.width, style = cell.style }
-  if cell.width == 2 and column < columns then target[row][column + 1] = { continuation = true } end
+  local line = target[row]
+  if not line or column < 1 or column > columns then return end
+  line[column] = cell
+  if cell.width == 2 and column < columns then line[column + 1] = continuation_cell end
 end
 
 local function put_cells(target, row, column, cells, limit, columns)
@@ -191,13 +213,15 @@ function M.compose(panes, columns, rows, selected)
     local x1, y1, x2, y2 = rectangle(pane.rect, columns, rows)
     if x1 then
       local border = pane.block_id == selected and "\27[38;5;14m" or "\27[38;5;8m"
+      local hcell = { text = "─", width = 1, style = border }
+      local vcell = { text = "│", width = 1, style = border }
       for x = x1 + 1, x2 - 1 do
-        put(output, y1, x, { text = "─", width = 1, style = border }, columns)
-        put(output, y2, x, { text = "─", width = 1, style = border }, columns)
+        put(output, y1, x, hcell, columns)
+        put(output, y2, x, hcell, columns)
       end
       for y = y1 + 1, y2 - 1 do
-        put(output, y, x1, { text = "│", width = 1, style = border }, columns)
-        put(output, y, x2, { text = "│", width = 1, style = border }, columns)
+        put(output, y, x1, vcell, columns)
+        put(output, y, x2, vcell, columns)
       end
       put(output, y1, x1, { text = "┌", width = 1, style = border }, columns)
       put(output, y1, x2, { text = "┐", width = 1, style = border }, columns)

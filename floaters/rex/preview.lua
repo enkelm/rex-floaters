@@ -50,7 +50,11 @@ local function capture(session_id, pane)
   end
   local _ = area_err
   local lines = Render.html_lines(content)
-  while #lines > rows do table.remove(lines, 1) end
+  if #lines > rows then
+    local trimmed, offset = {}, #lines - rows
+    for i = 1, rows do trimmed[i] = lines[offset + i] end
+    lines = trimmed
+  end
   if #lines == 0 then lines[1] = Render.text_cells("(pane screen is empty)", "\27[38;5;8m") end
   return lines
 end
@@ -66,7 +70,9 @@ local function preview()
   if type(target.session_id) ~= "string" or type(target.window_id) ~= "string" or
     type(target.block_id) ~= "string" then error("Tab preview is unavailable.", 0) end
 
-  call("session.attach", { session_id = target.session_id })
+  if target.session_id ~= rex.session_id then
+    call("session.attach", { session_id = target.session_id })
+  end
   local view = call("session.view", { session_id = target.session_id })
   local selected_window
   for _, window in ipairs(view.windows or {}) do if window.window_id == target.window_id then selected_window = window; break end end

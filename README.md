@@ -22,7 +22,7 @@ Each bundled floater has its own dependencies. You only need the tools for the o
 | --- | --- |
 | Lazygit | `lazygit`, Git, and `realpath`. Also `fzf` to choose between repositories. Worktrunk is optional. |
 | btop | `btop` |
-| Pluck | `cat` and `stty`. Copying uses the Rex client's OSC 52 clipboard support. |
+| Pluck | `cat` and `stty`. Copying uses the Rex client's OSC 52 clipboard support. Also `fzf` for the action picker on openable URLs and files. |
 | Rex tab picker | Television (`tv`) 0.15.9. Enable **Remote Control** in Rex Settings under **General > Client Info** to switch tabs or sessions. |
 
 macOS is the tested platform. Linux and native Windows haven't been validated.
@@ -85,9 +85,11 @@ Use Lazygit's own controls to switch worktrees. Outside a checkout, the bundled 
 for repositories and opens a picker if it finds more than one.
 
 To copy with Pluck, press `cmd+shift+y` and type the hint over a URL, path, or other highlighted token.
-It copies the original text and closes, without needing Enter. Esc cancels. Pluck fills the tab and
-uses a frozen snapshot; close and reopen it to refresh. See the [Pluck guide](docs/pluck.md) for
-controls and capture limits.
+Plain tokens copy immediately and close, without needing Enter. Openable URLs and existing files
+open an `fzf` action picker to **Copy** (Enter), **Open** (URLs via `rex open`, files in `$VISUAL` /
+`$EDITOR` / `nvim` in a floating pane at `:line:col`), or **Paste** into the invoking pane. Esc
+cancels. Pluck fills the tab and uses a frozen snapshot; close and reopen it to refresh. See the
+[Pluck guide](docs/pluck.md) for controls and capture limits.
 
 ## Add your own command
 

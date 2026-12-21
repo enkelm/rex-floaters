@@ -193,16 +193,31 @@ local function parse_input(state, consume)
 end
 
 function M.pick_token(snapshot, tokens)
-  local grids = {}
+  local grids, unique = {}, {}
   for index, pane in ipairs(snapshot.panes) do
     local local_tokens = {}
     for _, token in ipairs(tokens) do
-      if token.line >= pane.first_line and token.line < pane.last_line then local_tokens[#local_tokens + 1] = token end
+      if token.line >= pane.first_line and token.line < pane.last_line then
+        local_tokens[#local_tokens + 1] = token
+        local entry = unique[token.hint]
+        if not entry then
+          entry = { value = token.value, kind = token.kind, pane_ids = {}, seen = {} }
+          unique[token.hint] = entry
+        elseif entry.kind ~= "url" and token.kind == "url" then
+          entry.kind = token.kind
+        end
+        if pane.block_id and not entry.seen[pane.block_id] then
+          entry.seen[pane.block_id] = true
+          entry.pane_ids[#entry.pane_ids + 1] = pane.block_id
+        end
+      end
     end
     grids[index] = screen_grid(pane, local_tokens)
   end
-  local unique = {}
-  for _, token in ipairs(tokens) do unique[token.hint] = token.value end
+  for _, token in ipairs(tokens) do
+    if not unique[token.hint] then unique[token.hint] = { value = token.value, kind = token.kind, pane_ids = {} } end
+  end
+  for _, entry in pairs(unique) do entry.seen = nil end
   local pane_count = 0
   for _, pane in ipairs(snapshot.panes) do if pane.terminal then pane_count = pane_count + 1 end end
   local saved = command({ "/bin/sh", "-c", "stty -g </dev/tty" }):gsub("%s+$", "")

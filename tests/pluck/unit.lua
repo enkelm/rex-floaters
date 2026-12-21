@@ -4,4 +4,5 @@ package.path = H.root .. "/floaters/?.lua;" .. package.path
 _G.H = H
 dofile(directory .. "tokens.lua")
 dofile(directory .. "window.lua")
+dofile(directory .. "actions.lua")
 H.finish()

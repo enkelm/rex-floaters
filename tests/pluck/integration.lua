@@ -68,6 +68,8 @@ H.test("a dense large viewport paints and copies a long UTF-8 token without regi
     return output:find("tokens · hint: _", 1, true)
   end, "The dense picker did not paint")
   ui:press("a")
+  ui:expect("Copy")
+  ui:press("\r")
   ui:done()
   H.equal(copied(ui), { value }, "A large frame and long copy must preserve the exact UTF-8 bytes")
   H.equal(require("pluck.collect.snapshot").plain_snapshot(string.rep("\27[31mx\27[0m\t", 70000)), string.rep("x ", 70000),
@@ -111,6 +113,8 @@ H.test("multi-letter hints wait for completion, Backspace clears, resize clears 
   ui:press("s", "hint: s")
   assert(ui.child:running(), "Paste must not copy or close the picker")
   ui:press("a")
+  ui:expect("Copy")
+  ui:press("\r")
   ui:done()
   H.equal(copied(ui), { "https://example.test/26" }, "Hints in later rows must remain selectable after resize")
 end)
@@ -133,6 +137,8 @@ H.test("the picker clips without reflow, makes hidden hints unselectable, and ac
   assert(ui.child:running())
   ui:resize(false)
   ui:press("a")
+  ui:expect("Copy")
+  ui:press("\r")
   ui:done()
   H.equal(copied(ui), { "https://example.test/0" })
 
@@ -181,6 +187,8 @@ H.test("the automatically zoomed composition captures visible tiled/floating ter
   H.contains(frame.raw, "ttps://right.test/")
   H.contains(frame.raw, "ttps://float.test/")
   ui:press("d")
+  ui:expect("Copy")
+  ui:press("\r")
   ui:done()
   H.equal(copied(ui), { "https://right.test/" })
   local view = fixture:view()
@@ -271,6 +279,105 @@ H.test("Pluck honors Rex 1.0+ dual zoom when invoked over a zoomed tiled pane wi
   local after = fixture:view().windows[1]
   H.equal(after.focused_block_id, floater)
   H.equal(after.tiled_zoomed_block_id, fixture.source)
+  fixture:no_node()
+end)
+
+H.test("Pluck opens the fzf action picker for URLs and existing files (Copy, Open, Paste) while plain tokens copy directly", function(test)
+  local fixture = H.fixture(test)
+  local existing = fixture.directory .. "/existing note.txt"
+  local open_log = fixture.directory .. "/open-args"
+  H.write(existing, "hello\n")
+  -- Intercept `rex open` without opening a real desktop browser/app; forward all other commands to real rex.
+  local wrapper = fixture.bin .. "/rex-open-spy"
+  H.write(wrapper, "#!/bin/sh\nfor arg in \"$@\"; do\n  if [ \"$arg\" = open ]; then\n    printf '%s\\n' \"$@\" > "
+    .. H.quote(open_log) .. "\n    exit 0\n  fi\ndone\nexec " .. H.quote(fixture.rexbin) .. " \"$@\"\n")
+  H.command({ "chmod", "700", wrapper })
+
+  -- 1) Plain token (SHA) copies immediately without invoking fzf.
+  fixture:new_session("commit deadbeef1234 and dir " .. fixture.directory .. "\r\n")
+  fixture:popup()
+  local saved_fzf = fixture.env.REX_FLOATERS_FZF
+  fixture.env.REX_FLOATERS_FZF = "/missing-fzf"
+  local ui = H.terminal(test, fixture)
+  ui:expect("tokens · hint: _")
+  ui:press("a")
+  ui:done()
+  H.equal(copied(ui), { "deadbeef1234" }, "Plain tokens must copy immediately without opening fzf")
+
+  -- 2) Directory path is not openable via rex open, so it also copies immediately without fzf.
+  fixture:popup()
+  ui = H.terminal(test, fixture)
+  ui:expect("tokens · hint: _")
+  ui:press("s")
+  ui:done()
+  H.equal(copied(ui), { fixture.directory }, "Directories must copy directly without offering rex open")
+  fixture.env.REX_FLOATERS_FZF = saved_fzf
+
+  -- 3) URL opens the action picker: Esc cancels cleanly without copying or opening.
+  fixture:new_session("https://open-me.test/path\r\n")
+  fixture:popup()
+  fixture.env.REX_FLOATERS_REX = wrapper
+  ui = H.terminal(test, fixture)
+  ui:expect("tokens · hint: _")
+  ui:press("a")
+  ui:expect("Copy"); ui:expect("Open"); ui:expect("Paste")
+  ui:press("\27")
+  ui:done()
+  H.equal(copied(ui), {})
+  assert(not H.read(open_log), "Cancelling the action picker must not run rex open")
+
+  -- 4) URL Open runs `rex open` with the URL and skips clipboard copy.
+  fixture:popup()
+  ui = H.terminal(test, fixture)
+  ui:expect("tokens · hint: _")
+  ui:press("a")
+  ui:expect("Open")
+  ui:press("open"); ui:press("\r")
+  ui:done()
+  H.equal(copied(ui), {})
+  H.contains(H.read(open_log) or "", "open\n--\nhttps://open-me.test/path\n")
+
+  -- 5) Existing file with :line:col opens the action picker and launches the editor in a new Rex floating pane.
+  local editor_log = fixture.directory .. "/editor-args"
+  local fake_nvim = fixture.bin .. "/nvim"
+  H.write(fake_nvim, "#!/bin/sh\nprintf '%s\\n' \"$PWD\" \"$@\" > " .. H.quote(editor_log) .. "\nexec sleep 60\n")
+  H.command({ "chmod", "700", fake_nvim })
+  fixture.env.REX_FLOATERS_EDITOR = fake_nvim
+  local line_file = fixture.directory .. "/sample.lua"
+  H.write(line_file, "return 1\n")
+  fixture:new_session("error at sample.lua:12:5\r\n")
+  fixture:popup()
+  ui = H.terminal(test, fixture)
+  ui:expect("tokens · hint: _")
+  ui:press("a")
+  ui:expect("Open in nvim at 12:5")
+  ui:press("open"); ui:press("\r")
+  local result = assert(ui.child:wait(10))
+  H.equal(result.code, 0, ui:output():sub(-1000) .. result.stderr)
+  H.equal(copied(ui), {})
+  H.wait(function() return H.read(editor_log) end, "Pluck did not launch the editor floater")
+  H.equal(H.read(editor_log), fixture.directory .. "\n+call cursor(12,5)\n--\n" .. line_file .. "\n")
+  -- The new editor floating pane should now be focused in the window.
+  local editor_block = fixture:view().windows[1].focused_block_id
+  assert(editor_block and editor_block ~= fixture.source and editor_block ~= fixture.popup_block, "Editor floater did not take focus")
+  fixture:call({ "block", "close", "-s", fixture.session, editor_block })
+  fixture.env.REX_FLOATERS_EDITOR = nil
+
+  -- 6) Paste sends the token directly into the invoking source pane via com.superlogical.terminal.input.
+  local pasted_file = fixture.directory .. "/pasted"
+  fixture:new_session({ command = "printf 'https://paste-me.test/ok\\r\\n'; read -r line; printf '%s' \"$line\" > " .. H.quote(pasted_file) .. "; exec sleep 60" })
+  H.wait(function() return fixture:capture(fixture.source):find("https://paste-me.test/ok", 1, true) end, "Paste source did not paint")
+  fixture:popup()
+  fixture.env.REX_FLOATERS_REX = fixture.rexbin
+  ui = H.terminal(test, fixture)
+  ui:expect("tokens · hint: _")
+  ui:press("a")
+  ui:expect("Paste")
+  ui:press("paste"); ui:press("\r")
+  ui:done()
+  H.equal(copied(ui), {})
+  fixture:call({ "send-key", "-s", fixture.session, "-b", fixture.source, "enter" })
+  H.wait(function() return H.read(pasted_file) == "https://paste-me.test/ok" end, "Pluck Paste did not deliver the token to the invoking pane")
   fixture:no_node()
 end)
 
