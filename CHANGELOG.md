@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 - 2026-12-21
+
+- Optimize `$HOME` Git repository discovery (`lib/git.lua`, `lib/util.lua`) by ~28x (15.2 s → ~550 ms on `$HOME`, 9.1 ms for the full 3-level walk) while finding all repos without 1,500-directory truncation:
+  - Fix case-sensitive macOS `ENOENT` detection (`U.is_enoent`), restoring the pure-Lua zero-subprocess worktree metadata fast path (`git_group_fast`) and fast `U.real_many`/`U.exists`.
+  - Skip trash/cache/package-store directories universally (`.Trash`, `.cache`, `.tmp`, `.npm`, `.yarn`, `.pnpm-store`, `.nuget`, `.cargo`, `.rustup`, `.nvm`, `.bun`, `.gradle`, `.m2`, `__pycache__`, etc.), skip OS/media/credential folders (`Library`, `Applications`, `Movies`, `Music`, `Pictures`, etc.) as depth-1 children when scanning `$HOME`, and prune descent into already-discovered repositories.
+  - Ignore dead/orphaned/prunable worktree pointers cleanly without spawning failing `git` processes.
+  - Default Git discovery to direct Lua metadata + overlapped parallel `git status` (keeping Worktrunk opt-in via `{ worktrunk = true }`), and enable status prefetching under `dirty_if_multiple` as soon as ≥ 2 repo groups are discovered.
+
 ## 0.3.0 - 2026-12-21
 
 - Optimize Git repository discovery (`lib/git.lua`) by ~10x on medium/large directory trees (and ~14x when hitting the 1,500-directory cap) using chunked parallel BFS `find`, pure-Lua `.git` / worktree metadata fast paths, batched `realpath`, and overlapped status checks.

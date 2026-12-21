@@ -310,10 +310,12 @@ Inside a Git checkout, including linked worktrees and nested directories, Lazygi
 Outside a checkout, one discovered repository opens directly; multiple repositories open a picker.
 The picker and Lazygit share one floater.
 
-Discovery includes registered linked worktrees outside the starting directory. It stops after three
-levels or 1,500 directories and skips common dependency and build directories. If Worktrunk is
-installed, its local-only JSON listings are used where supported; failures or unsupported output
-fall back to Git.
+Discovery includes registered linked worktrees outside the starting directory and ignores broken or
+prunable worktree pointers. It stops after three levels or 1,500 directories, doesn't descend into
+already-discovered repositories, and skips common dependency, build, cache, and trash directories
+(plus OS/media folders such as `Library` and `Applications` when starting directly from `$HOME`).
+Discovery reads Git metadata directly by default for speed; Worktrunk local-only JSON listings
+remain available via `{ worktrunk = true }` in `lib/git.lua` with automatic Git fallback.
 
 Collection doesn't create, switch, fetch, or modify worktrees. Lazygit's own configuration is
 unchanged.

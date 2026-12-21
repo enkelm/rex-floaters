@@ -20,7 +20,7 @@ Each bundled floater has its own dependencies. You only need the tools for the o
 
 | Floater | Required tools |
 | --- | --- |
-| Lazygit | `lazygit`, Git, and `realpath`. Also `fzf` to choose between repositories. Worktrunk is optional. |
+| Lazygit | `lazygit`, Git, and `realpath`. Also `fzf` to choose between repositories. |
 | btop | `btop` |
 | Pluck | `cat` and `stty`. Copying uses the Rex client's OSC 52 clipboard support. Also `fzf` for the action picker on openable URLs and files. |
 | Rex tab picker | Television (`tv`) 0.15.9. Enable **Remote Control** in Rex Settings under **General > Client Info** to switch tabs or sessions. |

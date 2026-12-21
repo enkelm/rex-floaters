@@ -35,6 +35,9 @@ function M.command(argv, opts)
   return r.stdout
 end
 function M.start(argv, opts) return M.checked(rex.exec.start(argv, M.extend({timeout = 15}, opts))) end
+function M.is_enoent(err, code)
+  return code == 2 or (err ~= nil and tostring(err):lower():find("no such file or directory", 1, true) ~= nil)
+end
 function M.real(value) return (M.command({"realpath", "--", value}):gsub("\r?\n$", "")) end
 function M.real_many(values)
   local out = M.array()
@@ -47,9 +50,9 @@ function M.real_many(values)
   local batch, indices, safe = { "realpath", "--" }, {}, true
   for i, v in ipairs(values) do
     if v:find("\n", 1, true) then safe = false; break end
-    local f, err = io.open(v, "r")
+    local f, err, code = io.open(v, "r")
     if f then f:close(); batch[#batch + 1] = v; indices[#indices + 1] = i
-    elseif err and tostring(err):find("no such file or directory", 1, true) then out[i] = false
+    elseif M.is_enoent(err, code) then out[i] = false
     else batch[#batch + 1] = v; indices[#indices + 1] = i end
   end
   if safe then
@@ -96,13 +99,13 @@ function M.digest(text) return assert(M.command({"openssl", "dgst", "-sha256"}, 
 function M.mkdir(directory) M.command({"mkdir", "-p", "-m", "700", directory}) end
 function M.remove(filename, recursive) M.command({"rm", recursive and "-rf" or "-f", "--", filename}) end
 function M.exists(filename)
-  local f, err = io.open(filename, "r")
+  local f, err, code = io.open(filename, "r")
   if f then f:close(); return true end
-  if err and tostring(err):find("no such file or directory", 1, true) then return false end
+  if M.is_enoent(err, code) then return false end
   return M.run({"test", "-e", filename}).ok
 end
 function M.read(filename)
-  local file, err, code = io.open(filename, "rb"); if not file then if code == 2 or tostring(err):find("no such file or directory", 1, true) then return nil end; error(err, 0) end
+  local file, err, code = io.open(filename, "rb"); if not file then if M.is_enoent(err, code) then return nil end; error(err, 0) end
   local data = file:read("*a"); file:close(); return data
 end
 -- Rex's encoder emits {} for empty tables. Preserve empty lists in the persisted wire format.

@@ -1,5 +1,21 @@
 # Validation
 
+## v0.3.1
+
+Validated locally on macOS (2026-12-21) with Rex `1.0.2-preview.3` (`b74a3a36`), API revision 41.
+
+- `sh scripts/check.sh`, `sh scripts/test.sh --unit` (**13/13**), and `sh scripts/test.sh`
+  (**48/48**) pass with zero failures or skips.
+- Verified `$HOME` Git discovery (`lib/git.lua`) against a disposable Rex server:
+  - `G.discover($HOME)`: `15,211 ms` (17 items, 2 warnings, truncated) → **`550 ms`** (**~27.6x**,
+    all 27 real repos/worktrees, 0 warnings, 9.1 ms full 3-level walk).
+  - `floaters/lazygit/collect.lua` from `$HOME`: `15,203 ms` → **`547–555 ms`** (**~27.6x**).
+  - Synthetic multi-repo tree (20 repos + 200 noise dirs): `296–484 ms` → **`40–43 ms`** (**7.4–11.2x**).
+  - Synthetic fake `$HOME` (`Library` + `.Trash` + 20 dead worktrees): `232–336 ms` → **`23 ms`** (**10.2–14.5x**).
+- Added coverage in `tests/discovery.lua` for default no-`wt` fast path, opt-in `{ worktrunk = true }`
+  schemas and fallback, `.Trash`/`.tmp`/`.cache` skipping, `$HOME` `Library` skipping vs explicit
+  `Library` root scan, repo pruning, and dead/prunable worktrees.
+
 ## v0.3.0
 
 Validated locally on macOS (2026-12-21) with Rex `1.0.2-preview.3` (`b74a3a36`), API revision 41.
