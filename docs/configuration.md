@@ -153,7 +153,7 @@ For Lazygit without repository discovery, use `execute = { "lazygit" }` and omit
 | --- | --- |
 | `name` | Required for inline entries; otherwise taken from the containing directory. |
 | `title` | Display text; defaults to the name. |
-| `binding` | Optional Rex shortcut or sequence, such as `ctrl+space>g`. Omit it or set it to `false` to leave the floater unbound. |
+| `binding` | Optional Rex shortcut, sequence, or mode binding, such as `ctrl+space>g` or `nav/g`. Omit it or set it to `false` to leave the floater unbound. |
 | `execute` | Required. An argument array, or a path to a `.lua`, `.sh`, or `.bash` script. |
 | `collect` | Optional path to a Lua collector. |
 | `picker` | Picker options, described below. |
@@ -220,13 +220,14 @@ selection are ignored; Esc leaves the current tab alone.
 
 Switching to another tab or session asks the Rex app that owns the invoking pane to run
 `session.select` with the target session and window. This requires Remote Control in Rex Settings
-under Rex Server. If it's disabled, the picker reports how to enable it rather than changing only
-server state.
+under **General > Client Info**. If it's disabled, the picker reports how to enable it rather than
+changing only server state.
 
 The right-side preview shows all tiled splits in their tab layout. It preserves terminal text
-colors and styles from Rex's HTML snapshots, with placeholders for non-terminal blocks. Each pane
-is limited to its current screen height, and the combined preview fits Television's preview area.
-Terminal captures are never written to disk.
+colors and styles from Rex's HTML snapshots (requesting only the live screen via `format` `area` on
+Rex 1.0.2+, with a tail-read fallback on older servers), with placeholders for non-terminal blocks.
+Each pane is limited to its current screen height, and the combined preview fits Television's
+preview area. Terminal captures are never written to disk.
 
 ## Executors and script context
 
@@ -240,7 +241,8 @@ return ctx.exec({ "lazygit" }, { cwd = assert(values[1]) })
 
 `ctx` provides `name`, `directory`, `cwd`, `origin`, and `exec(argv, options)`. `origin` records the
 invoking pane's `session_id`, `window_id`, `block_id`, and `client_id`, plus the original
-`zoomed_block_id` (an empty string if unzoomed) and the Rex server's instance ID as `server_id`.
+`zoomed_block_id` and `tiled_zoomed_block_id` (empty strings if unzoomed) and the Rex server's
+instance ID as `server_id`.
 
 Use `ctx.exec` for interactive
 programs: it connects their input and output to the floater's terminal. Options include `cwd`,
@@ -269,12 +271,16 @@ Each entry has one floater per Rex tab (called a `window` in the server API):
    leave a dead shell or wait for acknowledgement.
 
 Each entry registers `floaters_<name>_toggle` and `floaters_<name>_close`. Use them from bindings,
-the command palette, or the CLI:
+the command palette, or the CLI (inside a Rex terminal, `REX_BLOCK` identifies both the session and
+pane automatically):
 
 ```sh
-rex do floaters_lazygit_toggle -s "$REX_SESSION" -b "$REX_BLOCK"
-rex do floaters_lazygit_close  -s "$REX_SESSION" -b "$REX_BLOCK"
+rex do floaters_lazygit_toggle
+rex do floaters_lazygit_close
 ```
+
+To target another pane explicitly, pass `-b <block>` (and `-s <session>` when using a label or
+short ID rather than a full block ID).
 
 ```lua
 rex.bind("ctrl+space>g", "floaters_lazygit_toggle")

@@ -11,7 +11,7 @@ Configuration is plain Lua. There's no build step, and you don't need Node, npm,
 ## Requirements
 
 - A Rex server and CLI with **API revision 9** or later (`session.set_layer_state`). Tested with
-  Rex `0.0.1793420730-g6d0d9a`.
+  Rex `1.0.2-preview.3` (API revision 41).
 - The programs you want to run, installed on the Rex server's machine and available on your login
   shell's PATH. Shell aliases don't count.
 - Standard Unix tools, including `sh`, `find`, and `pwd`.
@@ -23,7 +23,7 @@ Each bundled floater has its own dependencies. You only need the tools for the o
 | Lazygit | `lazygit`, Git, and `realpath`. Also `fzf` to choose between repositories. Worktrunk is optional. |
 | btop | `btop` |
 | Pluck | `cat` and `stty`. Copying uses the Rex client's OSC 52 clipboard support. |
-| Rex tab picker | Television (`tv`) 0.15.9. Enable **Remote Control** in Rex Settings under Rex Server to switch tabs or sessions. |
+| Rex tab picker | Television (`tv`) 0.15.9. Enable **Remote Control** in Rex Settings under **General > Client Info** to switch tabs or sessions. |
 
 macOS is the tested platform. Linux and native Windows haven't been validated.
 
@@ -137,7 +137,7 @@ floater to pick up new settings or scripts; hiding and showing it keeps the old 
 - API revision error? Compare `rex version` with `rex server status`. Updating the app doesn't update
   a running server. Restart the server when it's safe; the extension never restarts it for you.
 - Program not found? Check that it's installed on the server machine and on your login shell's PATH.
-- Tab picker won't switch tabs? Enable Remote Control in Rex Settings under Rex Server.
+- Tab picker won't switch tabs? Enable **Remote Control** in Rex Settings under **General > Client Info**.
 - New bounds or script changes aren't showing up? Close the floater and open a fresh one.
 - Bundled floaters disappeared after setting `directory` or `entries`? Both replace the default list
   rather than adding to it.

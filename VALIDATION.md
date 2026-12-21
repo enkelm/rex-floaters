@@ -1,5 +1,24 @@
 # Validation
 
+## Unreleased: Rex 1.0+ compatibility updates
+
+Validated locally on macOS with Rex `1.0.2-preview.3` (`b74a3a36`), API revision 41.
+
+- `sh scripts/test.sh --unit` (11/11), `sh scripts/check.sh`, and `sh scripts/test.sh` (44/44) pass
+  with zero failures or skips, including all 766 Unicode 17 grapheme vectors.
+- Verified Pluck and `rex do` work with `REX_BLOCK` only (no `REX_SESSION`, matching Rex 1.0+
+  terminals), including in all PTY fixtures.
+- Verified Rex 1.0+ dual zoom (`tiled_zoomed_block_id` + visible floating layers) in both unit and
+  real-server Pluck integration tests, confirming zoomed tiled panes stay zoomed behind floaters
+  and hidden tiled neighbors are excluded.
+- Verified Television tab preview uses `com.superlogical.terminal.format` `area` (`active`) on
+  Rex 1.0.2+ while excluding old scrollback and preserving terminal colors.
+- Verified key mode and modifier alias duplicate detection (`super`/`meta`/`win`/`opt` and
+  `mode/key`) in config fixtures.
+- Fresh-process Pluck benchmark medians (`sh scripts/test.sh --bench-pluck`): 97.9 ms
+  (120×40 ASCII), 235.1 ms (240×80 ASCII), 229.7 ms (240×80 mixed Unicode), and 238.5 ms
+  (240×80 mixed Unicode + 1,000 history rows), all well under the 750 ms budget.
+
 ## Unreleased: bundled Pluck
 
 Validated locally on macOS with Rex `0.0.1793420730-g6d0d9a`, API revision 9.

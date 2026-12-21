@@ -164,8 +164,11 @@ H.test("executor exit restores the latest invoking pane; initial zoom is preserv
   local f = H.fixture(t, "lazygit")
   configure(f, { entries = { { name = "wait", execute = { "/bin/sh", "-c", "read -r answer" } } } })
   f:call({ "zoom", "-s", f.env.REX_SESSION, f.env.REX_BLOCK, "--on" })
-  action(f, "wait")
+  -- Rex 1.0+ infers session and block from REX_BLOCK without REX_SESSION.
+  local env = {}; for k, v in pairs(f.env) do env[k] = v end; env.REX_SESSION = ""
+  H.command({ f.rex, "--server", f.env.REX_SERVER, "--autostart=false", "do", "floaters_wait_toggle" }, { env = env, timeout = 30 })
   local id = H.wait(function() return popup(f, "wait") end, "No popup")
+  H.equal(f:view().windows[1].tiled_zoomed_block_id, f.env.REX_BLOCK)
   f:call({ "send-key", "-s", f.env.REX_SESSION, "-b", id, "enter" }); absent(f, "wait")
   H.equal(f:view().windows[1].zoomed_block_id, f.env.REX_BLOCK)
   f:call({ "zoom", "-s", f.env.REX_SESSION, f.env.REX_BLOCK, "--off" })

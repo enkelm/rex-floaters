@@ -125,6 +125,8 @@ function H.terminal(t,f,argv,cwd,options)
   local command={"python3",H.root.."/tests/terminal.py"}; for _,arg in ipairs(argv) do command[#command+1]=arg end
   local transcript=f.directory.."/pty-output"; H.write(transcript,"")
   local env={}; for k,v in pairs(f.env) do env[k]=v end
+  -- Rex 1.0+ terminals set REX_BLOCK only, not REX_SESSION.
+  env.REX_SESSION=""
   env.REX_TEST_PTY_OUTPUT=transcript
   for key,value in pairs(options or {}) do env["REX_TEST_"..key]=tostring(value) end
   env.FZF_DEFAULT_OPTS="--filter=no-such-choice --print-query"; env.FZF_DEFAULT_OPTS_FILE="/missing/fzf-options"

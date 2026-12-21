@@ -245,6 +245,35 @@ H.test("the bundled Pluck action zooms, hides and restores its frozen picker acr
   fixture:no_node()
 end)
 
+H.test("Pluck honors Rex 1.0+ dual zoom when invoked over a zoomed tiled pane with a visible floater", function(test)
+  local fixture = H.fixture(test)
+  fixture:new_session("ZOOMED_TILED\r\nhttps://zoomed-tiled.test/\r\n")
+  local neighbor = fixture:json({ "split", "-s", fixture.session, "-b", fixture.source,
+    "--split=right", "--focus=false", "--shell=none", "--json", "--", "/bin/sh", "-c",
+    "printf 'https://hidden-neighbor.test/\\r\\n'; exec sleep 60" }).block_ids[1]
+  H.wait(function() return fixture:capture(neighbor):find("hidden-neighbor.test/", 1, true) end, "Neighbor did not paint")
+  fixture:call({ "zoom", "-s", fixture.session, fixture.source, "--on" })
+  local floater = fixture:json({ "api", "call", "session.new_layer", H.json({ session_id = fixture.session,
+    window_id = fixture.window, bounds = { 0.5, 0.5, 0.45, 0.45 }, focus = true, layout = { block = {
+      flavor = "com.superlogical.terminal.shell", label = "Visible floater", options = {
+        command = { "/bin/sh", "-c", "printf 'https://visible-floater.test/\\r\\n'; exec sleep 60" },
+      },
+    } } }) }).block_ids[1]
+  H.wait(function() return fixture:capture(floater):find("visible-floater.test/", 1, true) end, "Floater did not paint")
+  local opened = fixture:json({ "do", "floaters_pluck_toggle", "-s", fixture.session, "-b", floater })
+  local picker = opened.block_ids[1]
+  H.wait(function() return fixture:capture(picker):find("ttps://zoomed-tiled.test/", 1, true) end, "Pluck did not paint zoomed tiled pane")
+  local screen = fixture:capture(picker)
+  H.contains(screen, "ttps://visible-floater.test/")
+  assert(not screen:find("hidden-neighbor.test/", 1, true), "Dual-zoom Pluck must exclude hidden tiled neighbors")
+  fixture:call({ "send-key", "-s", fixture.session, "-b", picker, "escape" })
+  H.wait(function() for _, block in ipairs(fixture:blocks()) do if block.block_id == picker then return false end end; return true end, "Cancelled picker remained")
+  local after = fixture:view().windows[1]
+  H.equal(after.focused_block_id, floater)
+  H.equal(after.tiled_zoomed_block_id, fixture.source)
+  fixture:no_node()
+end)
+
 H.test("a deliberately mismatched server refuses capture without falling back to a different pane", function(test)
   local fixture = H.fixture(test)
   fixture:new_session("https://wrong.test/\r\n")

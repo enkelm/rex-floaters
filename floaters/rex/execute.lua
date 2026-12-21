@@ -68,7 +68,7 @@ if not origin or target.session_id ~= origin.session_id or target.window_id ~= o
     if performed == nil then
       local message = tostring(perform_error or "Rex.app refused the navigation request.")
       if message:find("not accepting actions", 1, true) then
-        error("Rex.app cannot navigate from the picker while Remote Control is off. Turn it on in Rex Settings under Rex Server, then retry.", 0)
+        error("Rex.app cannot navigate from the picker while Remote Control is off. Turn it on in Rex Settings under General > Client Info, then retry.", 0)
       end
       error(message, 0)
     end

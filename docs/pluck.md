@@ -57,9 +57,10 @@ require("rex-floaters").setup{
 ## What gets captured
 
 Pluck freezes the latest screens of visible terminal panes in the current tab, including visible
-floaters. Other tabs, detached panes, minimized floaters, and Pluck itself are excluded. If a source
-pane was already zoomed, only that pane is captured. Unzoom before opening Pluck to copy across
-neighboring panes.
+floaters. Other tabs, detached panes, minimized floaters, and Pluck itself are excluded. If a tiled
+pane is zoomed, hidden tiled neighbors are excluded while any visible floating panes above it are
+still captured; if a floating pane is zoomed, only that pane is captured. Unzoom before opening
+Pluck to copy across neighboring panes.
 
 Floating panes cover content beneath them. Fully covered panes aren't captured; non-terminal
 panes remain blank, opaque areas. Split proportions and floating positions are approximated on the

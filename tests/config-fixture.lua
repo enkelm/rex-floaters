@@ -48,6 +48,10 @@ for _, invalid in ipairs({ false, { bindings = false }, { entries = false }, { e
   { entries = { options.entries[1], options.entries[1] } },
   { entries = { { name = "a", binding = "cmd+shift+g", execute = { "sh" } },
                 { name = "b", binding = "shift+cmd+g", execute = { "sh" } } } },
+  { entries = { { name = "a", binding = "super+opt+g", execute = { "sh" } },
+                { name = "b", binding = "cmd+alt+g", execute = { "sh" } } } },
+  { entries = { { name = "a", binding = "resize/cmd+shift+g", execute = { "sh" } },
+                { name = "b", binding = "resize/shift+cmd+g", execute = { "sh" } } } },
   { bounds = { 0, 0, 0/0, 1 }, entries = {} }, { bounds = { 0, 0, 1, 2 }, entries = {} },
   { bounds = { 0, 0, 1 }, entries = {} }, { bounds = false, entries = {} },
 }) do
@@ -55,6 +59,12 @@ for _, invalid in ipairs({ false, { bindings = false }, { entries = false }, { e
   assert(bindings["cmd+b"] == "floaters_monitor_toggle" and bindings["cmd+s"] == "floaters_shell_toggle",
     "Invalid configuration changed existing bindings")
 end
+-- Distinct key modes may bind the same chord independently.
+local moded = Config.resolve{ entries = {
+  { name = "a", binding = "mode_a/g", execute = { "sh" } },
+  { name = "b", binding = "mode_b/g", execute = { "sh" } },
+} }
+assert(#moded == 2 and moded[1].binding == "mode_a/g" and moded[2].binding == "mode_b/g")
 -- Another owner can replace our former chord without setup erasing its replacement.
 bindings["cmd+b"] = "someone_else"
 assert(extension.setup{ entries = { { name = "shell", execute = { "sh" } } } } == extension)

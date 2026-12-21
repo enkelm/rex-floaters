@@ -25,7 +25,7 @@ local function subtract(a, b)
   return result
 end
 
-function M.visible_panes(view, window_id, source_id, picker_id, previous_zoom, picker_label)
+function M.visible_panes(view, window_id, source_id, picker_id, previous_zoom, picker_label, previous_tiled_zoom)
   local window
   for _, item in ipairs(view.windows or {}) do if item.window_id == window_id then window = item; break end end
   local layers, blocks = window and window.layers or {}, {}
@@ -42,28 +42,45 @@ function M.visible_panes(view, window_id, source_id, picker_id, previous_zoom, p
   if not window or not source_present or not picker_present then
     error("The source tab or Pluck picker changed. Close this picker and launch Pluck again.", 0)
   end
-  local panes = {}
+  local tiled_zoom = previous_tiled_zoom
+  if (not tiled_zoom or tiled_zoom == "") and type(window.tiled_zoomed_block_id) == "string" then
+    tiled_zoom = window.tiled_zoomed_block_id
+  end
+  if tiled_zoom == "" then tiled_zoom = nil end
+  local full_zoom = previous_zoom and previous_zoom ~= "" and previous_zoom ~= tiled_zoom and previous_zoom or nil
+  local panes, found_tiled_zoom = {}, false
   for _, layer in ipairs(layers) do
     local has_picker = false
     for _, block in ipairs(layer.blocks or {}) do if block.block_id == picker_id then has_picker = true end end
     if not has_picker and layer.state ~= "minimized" then
       local members = {}
       for _, block in ipairs(layer.blocks or {}) do members[block.block_id] = block end
-      local function visit(node)
-        if not node then return end
-        if node.split then visit(node.split.before); visit(node.split.after); return end
-        local block = members[node.block_id]
-        if not block then error("The pane layout changed. Close this picker and launch Pluck again.", 0) end
-        panes[#panes + 1] = { block_id = block.block_id, rect = rectangle(node.rect), terminal = block.creator_name == terminal, floating = layer.kind ~= "tiled" }
+      if layer.kind == "tiled" and tiled_zoom and not full_zoom then
+        local zoomed = members[tiled_zoom]
+        if zoomed then
+          found_tiled_zoom = true
+          panes[#panes + 1] = { block_id = zoomed.block_id, rect = { 0, 0, 1, 1 }, terminal = zoomed.creator_name == terminal, floating = false }
+        end
+      else
+        local function visit(node)
+          if not node then return end
+          if node.split then visit(node.split.before); visit(node.split.after); return end
+          local block = members[node.block_id]
+          if not block then error("The pane layout changed. Close this picker and launch Pluck again.", 0) end
+          panes[#panes + 1] = { block_id = block.block_id, rect = rectangle(node.rect), terminal = block.creator_name == terminal, floating = layer.kind ~= "tiled" }
+        end
+        visit(layer.layout)
       end
-      visit(layer.layout)
     end
+  end
+  if tiled_zoom and not full_zoom and not found_tiled_zoom then
+    error("The previously zoomed pane closed. Launch Pluck again.", 0)
   end
   if #panes > 64 then error("This tab exceeds Pluck's 64-pane limit.", 0) end
   local visible = {}
-  if previous_zoom and previous_zoom ~= "" then
+  if full_zoom then
     local zoomed
-    for _, pane in ipairs(panes) do if pane.block_id == previous_zoom then zoomed = pane; break end end
+    for _, pane in ipairs(panes) do if pane.block_id == full_zoom then zoomed = pane; break end end
     if not zoomed then error("The previously zoomed pane closed. Launch Pluck again.", 0) end
     visible[1] = { block_id = zoomed.block_id, rect = { 0, 0, 1, 1 }, terminal = zoomed.terminal, floating = false }
   else

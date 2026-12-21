@@ -48,6 +48,7 @@ local function run(name, ctx, close)
       for key, value in pairs(entry) do launch_entry[key] = value end
       launch_entry.origin = { session_id = ctx.session_id, window_id = window_id, block_id = ctx.block_id,
         client_id = placement.block.owner or ctx.client_id, zoomed_block_id = window.zoomed_block_id or "",
+        tiled_zoomed_block_id = window.tiled_zoomed_block_id or "",
         server_id = checked(rex.call("server.status")).instance_id }
       local args = checked(rex.json.encode({ entry = launch_entry, window = window_id,
         focus = window.focused_block_id or ctx.block_id, zoom = window.zoomed_block_id or "" }))

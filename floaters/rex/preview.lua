@@ -30,7 +30,13 @@ local function capture(session_id, pane)
   local rows = math.max(1, math.min(1000, tonumber(size.rows) or 24))
   local columns = math.max(1, math.min(5000, tonumber(size.columns) or 80))
   local budget = math.min(983040, math.max(65536, rows * columns * 128))
-  local formatted = block(session_id, pane.block.block_id, "format", { format = "html", trim = true, max_bytes = 1 })
+  -- Ask Rex 1.0.2+ for only the live screen; fall back to a tail read on older servers.
+  local formatted, area_err = rex.call("block.method", { session_id = session_id, block_id = pane.block.block_id,
+    method = "format", args = { format = "html", trim = true, max_bytes = budget,
+      area = { from = { tag = "active", x = 0, y = 0 } } } })
+  if formatted == nil then
+    formatted = block(session_id, pane.block.block_id, "format", { format = "html", trim = true, max_bytes = 1 })
+  end
   local content = formatted.content or ""
   if formatted.id then
     local offset = math.max(0, (formatted.total or 0) - budget)
@@ -42,6 +48,7 @@ local function capture(session_id, pane)
       content = newline and content:sub(newline + 1) or ""
     end
   end
+  local _ = area_err
   local lines = Render.html_lines(content)
   while #lines > rows do table.remove(lines, 1) end
   if #lines == 0 then lines[1] = Render.text_cells("(pane screen is empty)", "\27[38;5;8m") end

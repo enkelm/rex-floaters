@@ -20,8 +20,8 @@ local function view()
     { window_id = "window:other", layers = { layer("block:other", { 0, 0, 1, 1 }) } },
   } }
 end
-local plan = function(value, zoom)
-  return Window.visible_panes(value, "window:origin", "block:source", "block:picker", zoom or "", "rex-floaters:pluck")
+local plan = function(value, zoom, tiled_zoom)
+  return Window.visible_panes(value, "window:origin", "block:source", "block:picker", zoom or "", "rex-floaters:pluck", tiled_zoom or "")
 end
 
 H.test("a union of floating panes occludes a whole terminal; native panes mask without becoming capture targets", function()
@@ -40,6 +40,19 @@ end)
 
 H.test("a pre-existing zoom includes only the pane actually on screen, not hidden neighbours or the picker's own zoom", function()
   H.equal(plan(view(), "block:source"), { { block_id = "block:source", rect = { 0, 0, 1, 1 }, terminal = true, floating = false } })
+  -- Rex 1.0+ dual zoom: a zoomed tiled pane stays behind visible floating panes, excluding hidden tiled siblings.
+  local dual = view()
+  dual.windows[1].tiled_zoomed_block_id = "block:source"
+  dual.windows[1].layers[3].state = "minimized"
+  dual.windows[1].layers[4].state = "minimized"
+  H.equal(plan(dual, "", "block:source"), {
+    { block_id = "block:source", rect = { 0, 0, 1, 1 }, terminal = true, floating = false },
+    { block_id = "block:upper", rect = { 0, 0, .5, .5 }, terminal = true, floating = true },
+  })
+  -- A zoomed floating pane covers everything, even when a tiled pane is also zoomed behind it.
+  H.equal(plan(dual, "block:upper", "block:source"), {
+    { block_id = "block:upper", rect = { 0, 0, 1, 1 }, terminal = true, floating = false },
+  })
 end)
 
 H.test("a stale source, picker, zoom, or invalid layout fails instead of capturing a different tab", function()
@@ -48,6 +61,7 @@ H.test("a stale source, picker, zoom, or invalid layout fails instead of capturi
   local renamed = view(); renamed.windows[1].layers[5].blocks[1].label = "Other"
   H.rejects(function() plan(renamed) end, "source tab or Pluck picker changed")
   H.rejects(function() plan(view(), "block:closed") end, "previously zoomed pane closed")
+  H.rejects(function() plan(view(), "", "block:closed") end, "previously zoomed pane closed")
   local malformed = view(); malformed.windows[1].layers[2].layout.rect = { -1, 0, .5, 1 }
   H.rejects(function() plan(malformed) end, "unsupported pane layout")
   local oversized = view()

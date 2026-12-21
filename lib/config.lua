@@ -57,16 +57,18 @@ local function script(value, base, where, lua_only)
 end
 -- Catch reordered modifier chords as well as exact duplicates; Rex remains the key syntax authority.
 local function chord(value)
-  local aliases = { command = "cmd", control = "ctrl", option = "alt" }
+  local aliases = { command = "cmd", super = "cmd", meta = "cmd", win = "cmd", control = "ctrl", opt = "alt", option = "alt" }
+  local lowered = value:lower()
+  local mode, rest = lowered:match("^([^/]+)/(.+)$")
   local sequence = {}
-  for step in value:lower():gmatch("[^>]+") do
+  for step in (rest or lowered):gmatch("[^>]+") do
     local parts = {}
     for part in step:gmatch("[^+]+") do
       part = U.trim(part); parts[#parts + 1] = aliases[part] or part
     end
     table.sort(parts); sequence[#sequence + 1] = table.concat(parts, "+")
   end
-  return table.concat(sequence, ">")
+  return (mode and (U.trim(mode) .. "/") or "") .. table.concat(sequence, ">")
 end
 local function definition(value, name, base, defaults)
   fields(value, { name=true, title=true, binding=true, bounds=true, zoom=true, collect=true, picker=true,

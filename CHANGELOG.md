@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Update for Rex 1.0+ / 1.0.2-preview.3 (API revision 41):
+  - Stop requiring `REX_SESSION` in Pluck's picker verification now that Rex terminals set `REX_BLOCK` only (still rejecting a mismatched `REX_SESSION` if set), and update CLI docs to match.
+  - Support Rex 1.0+ dual zoom (`tiled_zoomed_block_id` alongside `zoomed_block_id`) in `ctx.origin`, `dismiss.lua`, and Pluck's visibility planner so a zoomed tiled pane behind visible floaters is captured accurately without leaking hidden tiled neighbors.
+  - Use `com.superlogical.terminal.format` `area` (`active` screen) in the Rex tab picker preview to avoid formatting full scrollback on Rex 1.0.2+, with a fallback for older servers.
+  - Normalize key mode prefixes (`mode/key`) and all Rex modifier aliases (`super`, `meta`, `win`, `opt`) during duplicate-binding checks.
+  - Update Remote Control guidance to **Settings > General > Client Info**.
 - Bundle Pluck on `cmd+shift+y` to copy hinted tokens from visible panes, using the normal floater lifecycle.
 - Group Pluck's capture and token code under `collect/`, and its UI and clipboard code under `executor/`; keep `execute.lua` as the entry point.
 - Speed up fresh Pluck launches without caching: walk tokens alongside screen cells, handle ASCII
